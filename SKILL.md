@@ -1,6 +1,7 @@
 ---
 name: visitor-audit
-version: 0.1.0
+metadata:
+  version: 0.1.0
 description: >
   Run a visitor-grade audit of a project's public-facing surfaces — verify pages, docs,
   READMEs, release pages, and announcements the way a first-time human visitor experiences
