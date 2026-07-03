@@ -1,0 +1,25 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  selftest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Link checker self-test
+        run: python scripts/check_links.py --self-test
+      - name: Skill copy in repo matches no BOM / parses
+        run: |
+          python - <<'EOF'
+          import io
+          for f in ("SKILL.md", "scripts/check_links.py", "install.sh", "install.ps1"):
+              raw = open(f, "rb").read()
+              assert not raw.startswith(b"\xef\xbb\xbf"), f"{f} has a UTF-8 BOM"
+          print("no BOMs")
+          EOF

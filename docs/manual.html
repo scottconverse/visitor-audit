@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>visitor-audit — user manual</title>
+<style>
+  :root { --ink:#1a2333; --accent:#0b57d0; --soft:#f4f6fa; }
+  * { box-sizing:border-box; margin:0; }
+  body { font:17px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--ink); }
+  a { color:var(--accent); text-decoration:underline; }
+  .wrap { max-width:820px; margin:0 auto; padding:0 24px 64px; }
+  header { background:var(--ink); color:#fff; padding:36px 0; margin-bottom:36px; }
+  header .wrap { padding-bottom:0; }
+  header a { color:#9cc3ff; }
+  h1 { font-size:2rem; }
+  h2 { font-size:1.45rem; margin:40px 0 12px; padding-top:8px; border-top:1px solid #dde3ee; }
+  h3 { font-size:1.1rem; margin:22px 0 8px; }
+  p + p { margin-top:12px; }
+  pre { background:#10182b; color:#dce6ff; padding:14px 16px; border-radius:8px; overflow-x:auto; font-size:.88rem; margin:12px 0; }
+  code { font-family:ui-monospace,Consolas,monospace; }
+  p > code, li > code, td > code { background:var(--soft); padding:1px 6px; border-radius:4px; font-size:.9em; }
+  table { border-collapse:collapse; margin:14px 0; width:100%; }
+  th, td { border:1px solid #dde3ee; padding:8px 12px; text-align:left; vertical-align:top; }
+  th { background:var(--soft); }
+  ul, ol { padding-left:24px; margin:10px 0; }
+  li { margin-top:6px; }
+  nav.toc { background:var(--soft); border-radius:10px; padding:18px 24px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>visitor-audit — user manual</h1>
+    <p><a href="index.html">← back to the landing page</a> · <a href="https://github.com/scottconverse/visitor-audit">source on GitHub</a></p>
+  </div>
+</header>
+<div class="wrap">
+
+<nav class="toc">
+  <strong>Contents:</strong>
+  <a href="#what">What it is</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#use">Using it</a> ·
+  <a href="#protocol">The audit protocol</a> ·
+  <a href="#severity">Severity scale</a> ·
+  <a href="#checker">The link checker</a> ·
+  <a href="#fixloop">The fix loop</a> ·
+  <a href="#faq">FAQ</a>
+</nav>
+
+<h2 id="what">What it is</h2>
+<p><strong>visitor-audit</strong> is an Agent Skill for Claude (Claude Code, Cowork desktop). It gives
+Claude a rigorous protocol for verifying your project's public-facing surfaces — websites, READMEs,
+release pages, docs, announcement posts — the way a first-time visitor experiences them.</p>
+<p>It was born from a specific failure mode: everything a developer checks (CI, diffs, greps) can be
+green while the published artifact is broken for a real visitor — dead links, stale version claims,
+placeholder text, insider jargon. The skill replaces "the checks passed" with "a skeptical stranger
+clicked through everything."</p>
+
+<h2 id="install">Install</h2>
+<h3>Claude Code / Cowork — Windows (PowerShell)</h3>
+<pre><code>iwr -useb https://raw.githubusercontent.com/scottconverse/visitor-audit/main/install.ps1 | iex</code></pre>
+<h3>Claude Code — macOS / Linux</h3>
+<pre><code>curl -fsSL https://raw.githubusercontent.com/scottconverse/visitor-audit/main/install.sh | bash</code></pre>
+<p>Both place <code>SKILL.md</code> and <code>scripts/check_links.py</code> in
+<code>~/.claude/skills/visitor-audit/</code>. Claude picks the skill up automatically — no restart
+needed in current builds. <strong>Update:</strong> re-run the installer.
+<strong>Uninstall:</strong> delete the folder.</p>
+<h3>claude.ai</h3>
+<p>Download <code>visitor-audit.skill</code> from the
+<a href="https://github.com/scottconverse/visitor-audit/releases/latest">latest release</a>, then upload it
+at Settings → Capabilities → Skills.</p>
+<p>The only runtime requirement beyond Claude itself is <strong>Python 3.8+</strong> for the bundled
+link checker (standard library only, no packages to install).</p>
+
+<h2 id="use">Using it</h2>
+<p>Any of these phrasings triggers the skill:</p>
+<ul>
+  <li>“run a visitor audit” / <code>/visitor-audit</code></li>
+  <li>“audit the public surfaces”</li>
+  <li>“click through everything”</li>
+  <li>“is this actually done?”</li>
+</ul>
+<p>Give it a starting point — a repo URL, a site URL, a release page, or a local draft file
+<em>plus the URL where it will be published</em> (that last part matters: relative links can only be
+verified against the real publish location). If you don't name surfaces, Claude discovers them
+(site, README, releases, docs, posts) and lists them before auditing.</p>
+
+<h2 id="protocol">The audit protocol</h2>
+<p>Every surface gets exactly two jobs, both mandatory:</p>
+<h3>Job 1 — full rendered read</h3>
+<p>Claude fetches the <em>published</em> page (not the source file) and reads it top to bottom as its
+intended audience, flagging:</p>
+<ul>
+  <li><strong>Stale claims</strong> — checked against canonical facts (latest release, changelog) established <em>before</em> the audit, so “page says v0.3.0, release is v0.4.0” is grounded, not vibes</li>
+  <li><strong>Bug history on marketing copy</strong> — a fixed bug belongs in the changelog; on a product page it should read as a capability, never a warning</li>
+  <li><strong>Insider jargon</strong> and first-name references in public copy</li>
+  <li><strong>Encoding damage</strong> (mojibake like <code>â€"</code>), placeholders (<code>&lt;FILL IN&gt;</code>, <code>TODO</code>), leaked local paths (<code>C:\Users\...</code>)</li>
+  <li><strong>Invisible affordances</strong> — links styled like body text read as dead text; links must look like links</li>
+</ul>
+<h3>Job 2 — follow every link, counted</h3>
+<p>The bundled checker fetches every link to its final status. “Checked the links” becomes a number:
+<em>138 checked, 135 OK, 3 broken</em> — with each broken link listed with its URL and status. Links that
+technically resolve but land somewhere unhelpful (raw file instead of a rendered page, wrong section)
+are findings too — Claude checks the landings, not just the status codes. Published checksums are
+re-derived from the actual assets.</p>
+
+<h2 id="severity">Severity scale</h2>
+<table>
+  <tr><th>Level</th><th>Meaning</th><th>Examples</th></tr>
+  <tr><td><strong>blocker</strong></td><td>A visitor hits a dead end or a false claim</td><td>404 link, wrong version, wrong checksum</td></tr>
+  <tr><td><strong>major</strong></td><td>Visibly broken or misleading</td><td>Mojibake, invisible links, pages that contradict each other</td></tr>
+  <tr><td><strong>minor</strong></td><td>Erodes trust or wastes a visitor's time</td><td>Jargon leaks, unhelpful link landings</td></tr>
+  <tr><td><strong>nit</strong></td><td>Polish</td><td>Tone, repetition</td></tr>
+</table>
+<p>Every finding is also labeled <strong>confirmed</strong> (Claude fetched/clicked it) or
+<strong>suspected</strong> (couldn't verify — e.g. a login-walled page). Auth-walled surfaces are reported
+as unverifiable, never silently skipped.</p>
+
+<h2 id="checker">The link checker</h2>
+<pre><code>python scripts/check_links.py &lt;URL | file.md | file.html&gt; [--base PUBLISH_ROOT] [--json]
+python scripts/check_links.py --self-test</code></pre>
+<table>
+  <tr><th>Flag</th><th>What it does</th></tr>
+  <tr><td><code>--base</code></td><td>Publish root for resolving relative links. <strong>Use the site root, not the repo root.</strong></td></tr>
+  <tr><td><code>--json</code></td><td>Machine-readable output (<code>links_checked</code>, <code>ok</code>, <code>broken</code>, <code>rate_limited</code>, per-link results)</td></tr>
+  <tr><td><code>--self-test</code></td><td>Offline self-check of extraction and resolution logic</td></tr>
+</table>
+<p>Behavior worth knowing: HEAD with GET fallback; redirects followed (final status is what counts);
+HTTP 429 is reported as <em>rate-limited/unconfirmed</em> after one polite retry, not as broken; exit code
+0 means no broken links.</p>
+<h3>The publish-root trap</h3>
+<p>The single most common false-confidence bug this catches: GitHub Pages publishes only your
+<code>/docs</code> folder, so a link like <code>../SECURITY.md</code> works while browsing the repo but on the
+live site resolves <em>above the site root</em> and 404s. The checker resolves relative links against
+<code>--base</code> — the real publish root — so it fails exactly the way a visitor's click fails.</p>
+
+<h2 id="fixloop">The fix loop</h2>
+<ol>
+  <li>Audit → findings ranked by severity, per-surface link counts included.</li>
+  <li>You (or Claude) fix the findings.</li>
+  <li>Deploy.</li>
+  <li><strong>Re-audit the live published surface</strong> — cache-busted, after the deploy has actually landed. Verifying the source file is the same proxy trap the skill exists to kill.</li>
+</ol>
+<p>The audit is done when the re-check of the published artifact is clean — not when CI is green.</p>
+
+<h2 id="faq">FAQ</h2>
+<h3>Does it change anything?</h3>
+<p>No. Auditors are read-only and adversarial. Fixes only happen if you ask for them, and then the
+re-audit closes the loop.</p>
+<h3>What about historical pages — old changelogs, dated reports?</h3>
+<p>They correctly describe the past and aren't flagged. Only claims about the <em>current</em> state are
+audited against current facts.</p>
+<h3>Can a script do all this?</h3>
+<p>No — and that split is deliberate. Reachability is scripted (fast, exact, countable). Judgment —
+does this claim match the released state, does this framing mislead, does this link look like a
+link — is the model's half. Each covers what the other can't.</p>
+<h3>Something's wrong / it missed something</h3>
+<p>Open a thread in <a href="https://github.com/scottconverse/visitor-audit/discussions">Discussions</a> —
+especially if a real visitor caught something the audit didn't. That's exactly the feedback that
+improves the protocol.</p>
+
+</div>
+</body>
+</html>

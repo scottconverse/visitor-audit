@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>visitor-audit — does it actually work for the person it's for?</title>
+<meta name="description" content="A Claude skill that audits your project's public pages the way a first-time visitor experiences them: every page read fully, every link clicked and counted.">
+<style>
+  :root { --ink:#1a2333; --accent:#0b57d0; --soft:#f4f6fa; --ok:#0a7d33; --bad:#b3261e; }
+  * { box-sizing:border-box; margin:0; }
+  body { font:17px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif; color:var(--ink); }
+  a { color:var(--accent); text-decoration:underline; }
+  .wrap { max-width:820px; margin:0 auto; padding:0 24px; }
+  header { background:var(--ink); color:#fff; padding:72px 0 64px; }
+  header h1 { font-size:2.6rem; line-height:1.15; margin-bottom:16px; }
+  header p.tag { font-size:1.25rem; opacity:.92; max-width:640px; }
+  header a { color:#9cc3ff; }
+  .cta { display:inline-block; margin-top:28px; background:var(--accent); color:#fff; padding:12px 22px;
+         border-radius:8px; font-weight:600; text-decoration:none; }
+  .cta:hover { filter:brightness(1.1); }
+  section { padding:48px 0; }
+  section.alt { background:var(--soft); }
+  h2 { font-size:1.6rem; margin-bottom:16px; }
+  p + p { margin-top:12px; }
+  .cols { display:grid; grid-template-columns:1fr 1fr; gap:28px; margin-top:20px; }
+  @media (max-width:640px) { .cols { grid-template-columns:1fr; } }
+  .card { background:#fff; border:1px solid #dde3ee; border-radius:10px; padding:22px; }
+  .card h3 { margin-bottom:8px; font-size:1.1rem; }
+  pre { background:#10182b; color:#dce6ff; padding:16px 18px; border-radius:8px; overflow-x:auto;
+        font-size:.88rem; margin-top:14px; }
+  code { font-family:ui-monospace,Consolas,monospace; }
+  p > code, li > code { background:var(--soft); padding:1px 6px; border-radius:4px; font-size:.9em; }
+  .report { font-family:ui-monospace,Consolas,monospace; font-size:.85rem; background:#fff;
+            border:1px solid #dde3ee; border-radius:10px; padding:18px 22px; margin-top:18px; }
+  .report .ok { color:var(--ok); } .report .bad { color:var(--bad); font-weight:700; }
+  footer { padding:36px 0 48px; font-size:.92rem; color:#5a6478; }
+  ul { padding-left:22px; margin-top:10px; }
+  li { margin-top:6px; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <h1>Your tests passed.<br>Your visitors still hit dead links.</h1>
+    <p class="tag"><strong>visitor-audit</strong> is a Claude skill that checks your public pages the way
+    a first-time visitor experiences them — every page read in full, every link clicked and counted —
+    before you announce anything.</p>
+    <a class="cta" href="#install">Install in 10 seconds</a>
+  </div>
+</header>
+
+<section>
+  <div class="wrap">
+    <h2>The failure it catches</h2>
+    <p>Developers verify work with developer checks: the diff landed, CI is green, a search found the
+    string you just added. Those answer “did my change land?” — never the question that matters:
+    <strong>does the thing work for the person it's for?</strong></p>
+    <p>This skill exists because a real project shipped a landing page with <strong>seven dead
+    documentation links</strong> while CI was green the whole time. A human visitor caught it.
+    Now Claude catches it first.</p>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <h2>How it works — two jobs per page, both mandatory</h2>
+    <div class="cols">
+      <div class="card">
+        <h3>1 · Read everything, as published</h3>
+        <p>The live rendered page, top to bottom — not the source file. It flags stale version claims
+        (checked against your actual latest release), leftover placeholders, garbled characters,
+        insider jargon, bug history dressed up as marketing copy, and links styled so they don't look
+        like links.</p>
+      </div>
+      <div class="card">
+        <h3>2 · Click every link. Count them.</h3>
+        <p>A bundled checker follows every link to its final status — including relative links resolved
+        against the <em>publish root</em>, which is how it catches the classic GitHub Pages trap where
+        <code>../FILE.md</code> works in the repo but 404s on the live site.</p>
+      </div>
+    </div>
+    <div class="report">
+      <div>138 links checked — <span class="ok">135 OK</span>, <span class="bad">3 broken</span></div>
+      <div class="bad">BLOCKER&nbsp; ../SECURITY.md → 404 (escapes the site root)</div>
+      <div class="bad">BLOCKER&nbsp; page claims v0.3.0 — latest release is v0.4.0</div>
+      <div>MAJOR&nbsp;&nbsp;&nbsp; “â€”” mojibake in the page title</div>
+    </div>
+    <p style="margin-top:14px">Findings come back ranked — <strong>blocker</strong> (a visitor hits a dead
+    end or a false claim), <strong>major</strong> (visibly broken), <strong>minor</strong>, <strong>nit</strong> —
+    and after you fix and redeploy, it re-audits the <em>live</em> page. Green CI is an input, not the
+    exit criterion.</p>
+  </div>
+</section>
+
+<section id="install">
+  <div class="wrap">
+    <h2>Install</h2>
+    <p><strong>Claude Code / Cowork on Windows</strong> (PowerShell):</p>
+    <pre><code>iwr -useb https://raw.githubusercontent.com/scottconverse/visitor-audit/main/install.ps1 | iex</code></pre>
+    <p style="margin-top:18px"><strong>macOS / Linux:</strong></p>
+    <pre><code>curl -fsSL https://raw.githubusercontent.com/scottconverse/visitor-audit/main/install.sh | bash</code></pre>
+    <p style="margin-top:18px"><strong>claude.ai:</strong> grab <code>visitor-audit.skill</code> from the
+    <a href="https://github.com/scottconverse/visitor-audit/releases/latest">latest release</a> and upload it
+    under Settings → Capabilities → Skills.</p>
+    <p style="margin-top:18px">Then just say: <em>“run a visitor audit”</em>, <em>“click through
+    everything”</em>, or <em>“is this actually done?”</em></p>
+  </div>
+</section>
+
+<section class="alt">
+  <div class="wrap">
+    <h2>Learn more</h2>
+    <ul>
+      <li><a href="manual.html">User manual</a> — full protocol, link-checker flags, severity scale, FAQ</li>
+      <li><a href="https://github.com/scottconverse/visitor-audit">Source on GitHub</a> — MIT licensed</li>
+      <li><a href="https://github.com/scottconverse/visitor-audit/discussions">Discussions</a> — say hello, report findings the skill missed</li>
+    </ul>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    MIT © 2026 <a href="https://github.com/scottconverse">Scott Converse</a> ·
+    <a href="https://github.com/scottconverse/visitor-audit">github.com/scottconverse/visitor-audit</a>
+  </div>
+</footer>
+
+</body>
+</html>
