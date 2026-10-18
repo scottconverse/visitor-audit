@@ -1,3 +1,5 @@
+> **Archived October 17, 2026.** Canonical copy: `skills/visitor-audit-lite/` in [dev-rigor-stack-lite](https://github.com/scottconverse/dev-rigor-stack-lite), which is a newer and longer rewrite of this skill and its `check_links.py`. Eight sentences from this repo's rule text have no counterpart in the rewrite (the must-be-200 final status, the GitHub Pages `/docs` publish-root trap, the adversarial-auditor line, and the trigger phrases among them); they remain readable here and are not lost. Install from -lite. This repository is read-only; history and issues are preserved.
+
 # visitor-audit
 
 **A Claude skill that checks your project's public pages the way a real first-time
